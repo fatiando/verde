@@ -86,6 +86,10 @@ class BlockShuffleSplit(BaseBlockCrossValidator):
         amount of data in each set so that *test_size* and *train_size* are
         respected. If 1, then no extra splits are generated (essentially
         disabling the balancing). Must be >= 1.
+    adjust : {'block_size', 'region'}, default='block_size'
+        Whether to adjust the *block_size* or the *region* if required.
+        Ignored if *block_shape* is given instead of *block_size*. Defaults to
+        adjusting the *block_size*.
 
     See also
     --------
@@ -145,9 +149,13 @@ class BlockShuffleSplit(BaseBlockCrossValidator):
         train_size=None,
         random_state=None,
         balancing=10,
+        adjust="block_size",
     ):
         super().__init__(
-            block_size=block_size, block_shape=block_shape, n_splits=n_splits
+            block_size=block_size,
+            block_shape=block_shape,
+            n_splits=n_splits,
+            adjust=adjust,
         )
         if balancing < 1:
             raise ValueError(
@@ -188,7 +196,7 @@ class BlockShuffleSplit(BaseBlockCrossValidator):
             block_size=self.block_size,
             block_shape=self.block_shape,
             region=None,
-            adjust="block_size",
+            adjust=self.adjust,
         )[1]
         block_ids = np.unique(labels)
         # Generate many more splits so that we can pick and choose the ones
@@ -271,6 +279,10 @@ class BlockKFold(BaseBlockCrossValidator):
         Whether or not to split blocks into fold with approximately equal
         number of data points. If False, each fold will have the same number of
         blocks (which can have different number of data points in them).
+    adjust : {'block_size', 'region'}, default='block_size'
+        Whether to adjust the *block_size* or the *region* if required.
+        Ignored if *block_shape* is given instead of *block_size*. Defaults to
+        adjusting the *block_size*.
 
     See also
     --------
@@ -354,9 +366,13 @@ class BlockKFold(BaseBlockCrossValidator):
         shuffle=False,
         random_state=None,
         balance=True,
+        adjust="block_size",
     ):
         super().__init__(
-            block_size=block_size, block_shape=block_shape, n_splits=n_splits
+            block_size=block_size,
+            block_shape=block_shape,
+            n_splits=n_splits,
+            adjust=adjust,
         )
         if n_splits < 2:
             raise ValueError(
@@ -395,7 +411,7 @@ class BlockKFold(BaseBlockCrossValidator):
             block_size=self.block_size,
             block_shape=self.block_shape,
             region=None,
-            adjust="block_size",
+            adjust=self.adjust,
         )[1]
         block_ids = np.unique(labels)
         if self.n_splits > block_ids.size:

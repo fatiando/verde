@@ -39,6 +39,10 @@ class BaseBlockCrossValidator(BaseCrossValidator, metaclass=ABCMeta):
         respectively.
     n_splits : int
         Number of splitting iterations.
+    adjust : {'block_size', 'region'}, default='block_size'
+        Whether to adjust the *block_size* or the *region* if required.
+        Ignored if *block_shape* is given instead of *block_size*. Defaults to
+        adjusting the *block_size*.
 
     """
 
@@ -47,12 +51,14 @@ class BaseBlockCrossValidator(BaseCrossValidator, metaclass=ABCMeta):
         block_size=None,
         block_shape=None,
         n_splits=10,
+        adjust="block_size",
     ):
         if block_size is None and block_shape is None:
             raise ValueError("Either 'block_size' or 'block_shape' must be provided.")
         self.block_size = block_size
         self.block_shape = block_shape
         self.n_splits = n_splits
+        self.adjust = adjust
 
     def split(self, X, y=None, groups=None):  # noqa: N803
         """

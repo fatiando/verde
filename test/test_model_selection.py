@@ -109,3 +109,85 @@ def test_blockkfold_cant_balance():
     splits_unbalanced = [i for _, i in cv_unbalanced.split(features)]
     for balanced, unbalanced in zip(splits, splits_unbalanced):
         npt.assert_allclose(balanced, unbalanced)
+
+
+@pytest.mark.parametrize("adjust", ["block_size", "region"])
+def test_blockkfold_adjust(adjust):
+    "BlockKFold should forward adjust to bordado.block_split"
+    import bordado as bd
+
+    coords = grid_coordinates(region=(0, 5, 0, 5), spacing=1)
+    features = np.transpose([i.ravel() for i in coords])
+    cv = BlockKFold(block_size=2, n_splits=2, balance=False, adjust=adjust)
+    assert cv.adjust == adjust
+
+    _, labels = bd.block_split(
+        coordinates=(features[:, 0], features[:, 1]),
+        block_size=2,
+        adjust=adjust,
+    )
+    block_ids = np.unique(labels)
+    splits = list(cv.split(features))
+    assert len(splits) == 2
+    # Every block must stay intact inside either train or test
+    for _, test in splits:
+        test_blocks = np.unique(labels[test])
+        expected_test = np.where(np.isin(labels, test_blocks))[0]
+        npt.assert_array_equal(test, expected_test)
+    # All blocks are covered across folds
+    covered = np.concatenate([test for _, test in splits])
+    npt.assert_array_equal(np.sort(covered), np.arange(features.shape[0]))
+    assert block_ids.size >= 2
+
+
+def test_blockkfold_adjust_region_differs_from_block_size():
+    "adjust='region' and adjust='block_size' produce distinct splits when non-divisible"
+    coords = grid_coordinates(region=(0, 5, 0, 5), spacing=0.1)
+    features = np.transpose([i.ravel() for i in coords])
+    splits_bs = list(
+        BlockKFold(
+            block_size=1.8, n_splits=3, balance=False, adjust="block_size"
+        ).split(features)
+    )
+    splits_reg = list(
+        BlockKFold(block_size=1.8, n_splits=3, balance=False, adjust="region").split(
+            features
+        )
+    )
+    assert len(splits_bs) == 3
+    assert len(splits_reg) == 3
+    assert not all(
+        np.array_equal(t1, t2) for (_, t1), (_, t2) in zip(splits_bs, splits_reg)
+    )
+
+
+def test_blockshufflesplit_adjust():
+    "BlockShuffleSplit should forward adjust to bordado.block_split"
+    coords = grid_coordinates(region=(0, 5, 0, 5), spacing=0.1)
+    features = np.transpose([i.ravel() for i in coords])
+    cv_bs = BlockShuffleSplit(
+        block_size=1.8, n_splits=2, test_size=0.25, random_state=0, adjust="block_size"
+    )
+    cv_reg = BlockShuffleSplit(
+        block_size=1.8, n_splits=2, test_size=0.25, random_state=0, adjust="region"
+    )
+    assert cv_bs.adjust == "block_size"
+    assert cv_reg.adjust == "region"
+    splits_bs = list(cv_bs.split(features))
+    splits_reg = list(cv_reg.split(features))
+    assert len(splits_bs) == 2
+    assert len(splits_reg) == 2
+    # Different block partitionings yield different test sets
+    assert not all(
+        np.array_equal(t1, t2) for (_, t1), (_, t2) in zip(splits_bs, splits_reg)
+    )
+
+
+@pytest.mark.parametrize("cv_cls", [BlockKFold, BlockShuffleSplit])
+def test_block_cv_invalid_adjust(cv_cls):
+    "Invalid adjust option should raise ValueError from bordado.block_split"
+    coords = grid_coordinates(region=(0, 5, 0, 5), spacing=1)
+    features = np.transpose([i.ravel() for i in coords])
+    cv = cv_cls(block_size=2, n_splits=2, adjust="invalid")
+    with pytest.raises(ValueError, match="adjust"):
+        next(cv.split(features))
