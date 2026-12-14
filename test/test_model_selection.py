@@ -7,6 +7,7 @@
 """
 Test the model selection code (cross-validation, etc).
 """
+
 import warnings
 
 import numpy as np
@@ -109,3 +110,43 @@ def test_blockkfold_cant_balance():
     splits_unbalanced = [i for _, i in cv_unbalanced.split(features)]
     for balanced, unbalanced in zip(splits, splits_unbalanced):
         npt.assert_allclose(balanced, unbalanced)
+
+
+def test_blockkfold_adjust():
+    "Check that adjust is stored, forwarded to block_split, and produces valid splits."
+    from unittest.mock import patch
+
+    import bordado as bd
+
+    coords = grid_coordinates(region=(0, 5, 0, 5), spacing=1)
+    features = np.transpose([i.ravel() for i in coords])
+
+    cv_default = BlockKFold(block_size=2, n_splits=2)
+    assert cv_default.adjust == "block_size"
+
+    with patch("verde.model_selection.bd.block_split", wraps=bd.block_split) as spy:
+        splits_region = list(
+            BlockKFold(block_size=2, n_splits=2, adjust="region").split(features)
+        )
+    assert spy.call_args.kwargs["adjust"] == "region"
+    assert len(splits_region) == 2
+    assert sorted(np.concatenate([te for _, te in splits_region])) == list(
+        range(features.shape[0])
+    )
+
+    with patch("verde.model_selection.bd.block_split", wraps=bd.block_split) as spy:
+        splits_default = list(cv_default.split(features))
+    assert spy.call_args.kwargs["adjust"] == "block_size"
+
+    splits_explicit = list(
+        BlockKFold(block_size=2, n_splits=2, adjust="block_size").split(features)
+    )
+    for (tr_d, te_d), (tr_e, te_e) in zip(splits_default, splits_explicit):
+        npt.assert_allclose(tr_d, tr_e)
+        npt.assert_allclose(te_d, te_e)
+
+
+def test_blockkfold_fails_invalid_adjust():
+    "Should raise ValueError for unsupported adjust options."
+    with pytest.raises(ValueError, match="Invalid 'adjust' argument"):
+        BlockKFold(block_size=1, adjust="invalid")

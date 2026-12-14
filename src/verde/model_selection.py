@@ -7,6 +7,7 @@
 """
 Functions for automating model selection through cross-validation.
 """
+
 import warnings
 
 import bordado as bd
@@ -271,6 +272,10 @@ class BlockKFold(BaseBlockCrossValidator):
         Whether or not to split blocks into fold with approximately equal
         number of data points. If False, each fold will have the same number of
         blocks (which can have different number of data points in them).
+    adjust : {'block_size', 'region'}, default 'block_size'
+        Whether to adjust the *block_size* or the *region* if required. Ignored
+        if *block_shape* is given instead of *block_size*. Defaults to
+        adjusting the block size.
 
     See also
     --------
@@ -354,6 +359,7 @@ class BlockKFold(BaseBlockCrossValidator):
         shuffle=False,
         random_state=None,
         balance=True,
+        adjust="block_size",
     ):
         super().__init__(
             block_size=block_size, block_shape=block_shape, n_splits=n_splits
@@ -364,9 +370,14 @@ class BlockKFold(BaseBlockCrossValidator):
                     n_splits
                 )
             )
+        if adjust not in ("block_size", "region"):
+            raise ValueError(
+                f"Invalid 'adjust' argument '{adjust}'. Must be 'block_size' or 'region'."
+            )
         self.shuffle = shuffle
         self.random_state = random_state
         self.balance = balance
+        self.adjust = adjust
 
     def _iter_test_indices(self, X=None, y=None, groups=None):  # noqa: N803,U100
         """
@@ -395,7 +406,7 @@ class BlockKFold(BaseBlockCrossValidator):
             block_size=self.block_size,
             block_shape=self.block_shape,
             region=None,
-            adjust="block_size",
+            adjust=self.adjust,
         )[1]
         block_ids = np.unique(labels)
         if self.n_splits > block_ids.size:
